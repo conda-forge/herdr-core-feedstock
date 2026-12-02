@@ -1,4 +1,4 @@
-From 951266bbec804c29e37d3428720b32712528724d Mon Sep 17 00:00:00 2001
+From 0ee2279433cdb5950321e7b933100f79658e34cb Mon Sep 17 00:00:00 2001
 From: Pavel Zwerschke <pavelzw@gmail.com>
 Date: Mon, 2 Nov 2026 00:52:27 +0100
 Subject: [PATCH 1/2] ghostty-vt: link a system libghostty-vt when
@@ -7,14 +7,14 @@ Subject: [PATCH 1/2] ghostty-vt: link a system libghostty-vt when
 conda-forge ships libghostty-vt as its own package; link against it
 instead of building the vendored Ghostty submodule with Zig.
 ---
- crates/ghostty-vt/build.rs | 9 +++++++++
- 1 file changed, 9 insertions(+)
+ crates/ghostty-vt/build.rs | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
 
 diff --git a/crates/ghostty-vt/build.rs b/crates/ghostty-vt/build.rs
-index 77cc17d..e5a12b0 100644
+index ab171ad..8cfcdc4 100644
 --- a/crates/ghostty-vt/build.rs
 +++ b/crates/ghostty-vt/build.rs
-@@ -4,6 +4,15 @@ use std::path::PathBuf;
+@@ -4,6 +4,25 @@ use std::path::PathBuf;
  use std::process::Command;
  
  fn main() {
@@ -24,6 +24,16 @@ index 77cc17d..e5a12b0 100644
 +    if let Ok(dir) = std::env::var("GHOSTTY_VT_LIB_DIR") {
 +        println!("cargo:rustc-link-search=native={dir}");
 +        println!("cargo:rustc-link-lib=dylib=ghostty-vt");
++        // The version normally comes from vendor/ghostty/build.zig.zon; take it
++        // from the system library's pkg-config file instead.
++        let pc = PathBuf::from(&dir).join("pkgconfig/libghostty-vt.pc");
++        println!("cargo:rerun-if-changed={}", pc.display());
++        let version = std::fs::read_to_string(&pc)
++            .ok()
++            .and_then(|pc| pc.lines().find_map(|line| Some(line.strip_prefix("Version:")?.trim().to_owned())))
++            .filter(|version| !version.is_empty())
++            .unwrap_or_else(|| "unknown".into());
++        println!("cargo:rustc-env=GHOSTTY_VERSION={version}");
 +        return;
 +    }
 +
@@ -31,5 +41,5 @@ index 77cc17d..e5a12b0 100644
      let src = manifest
          .join("../../vendor/ghostty")
 -- 
-2.53.0
+2.54.0 (Apple Git-157)
 
